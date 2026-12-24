@@ -1,4 +1,4 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#05060c"><title>YOURI: QUANTUM SHIFT • 7.4</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Youri"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><style>*{box-sizing:border-box}body{margin:0}
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#05060c"><title>YOURI: QUANTUM SHIFT • 7.5</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Youri"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><style>*{box-sizing:border-box}body{margin:0}
   /* Mise en page : un seul écran de jeu centré sur fond nuit ; tout le reste est dessiné dans le canvas. */
   :root { color-scheme: dark; --bg: #05060c; --fg: #c8d4f0; }
   html, body { height: 100%; }
@@ -202,7 +202,7 @@
   }
   var I = 16,
     $h = 14,
-    Za = "7.4",
+    Za = "7.5",
     Ka = "YOURI: QUANTUM SHIFT",
     P = {
       campaign: {
@@ -4832,6 +4832,8 @@
     return null
   }
   function takeVoice72(who,clip){
+    if(clip?.text==="PLUS DE VITESSE !"&&gameEngine6?.scene?.name==="maze")
+      return {color:null,rate:1.16,fast:true};
     if(clip&&/cl[ée]my le malicieux/i.test(clip.text))return {color:null,rate:1.175,fast:true};
     if(clip?.shout73)return {color:null,rate:1,shout:true};
     const color=castVoice72(who,clip);
@@ -7178,6 +7180,9 @@
       return this.tier(t)
     }
     playerSpeed(t = this.level) {
+      return this.baseSpeed75(t) * (this.youriFound75 ? 1.05 : 1)
+    }
+    baseSpeed75(t = this.level) {
       return (this.peu ? 1.10:1) * P.player.speed * this.prof.player * Math.pow(P.player.tierSpeedMul, this.tier(t))
     }
     lineSpeed(t = this.level) {
@@ -7276,7 +7281,7 @@
     }
     completeLevel(t, i, e) {
       let s = P.score.perLevel,
-        n = Math.max(1, Math.max(1, t) * e / this.playerSpeed()),
+        n = Math.max(1, Math.max(1, t) * e / this.baseSpeed75()),
         r = 1 - (Math.max(0, i) - n) / (n * P.score.levelTimeSlack),
         U = Math.round(P.score.levelTimeMax * Math.min(1, Math.max(0, r)));
       return this.addPoints("levels", s), this.addPoints("speed", U), {
@@ -7330,14 +7335,14 @@
       for (let l of ["levels", "speed", "combat", "pickups"]) a.score[l] = Math.floor(i(U[l], 0, 1e9) ?? 0);
       return a.recount(), restoreExtra(a,t)
     }
+    victoryBonus75() {
+      const par=Math.max(1,P.score.globalTimePar);
+      return {lives:this.lives*P.score.lifeLeft,
+        globalTime:Math.round(P.score.globalTimeMax*Math.min(1,Math.max(0,1-this.time/par)))}
+    }
     finish(t) {
       if (this.ended) return this.score;
-      if (t) {
-        this.score.lives = this.lives * P.score.lifeLeft;
-        let i = Math.max(1, P.score.globalTimePar),
-          e = Math.min(1, Math.max(0, 1 - this.time / i));
-        this.score.globalTime = Math.round(P.score.globalTimeMax * e)
-      }
+      if (t) Object.assign(this.score,this.victoryBonus75());
       return this.recount(), this.ended = !0, this.score
     }
   };
@@ -8701,10 +8706,22 @@ void main() {
           r = Math.PI * 2 / a,
           U = Math.atan2(n, s),
           l = (Math.round(U / r) % a + a) % a;
-        if (this.arrowSector >= 0 && this.arrowSector < a && l !== this.arrowSector) {
+        if(this.touchGrid74 && this.arrowSector>=0 && a===4){
+          // Une diagonale franche engage le virage. Garder ce choix pendant le glissement.
+          const from=this.arrowSector,delta=U-from*r;
+          const angle=Math.atan2(Math.sin(delta),Math.cos(delta));
+          const distance=Math.abs(angle);
+          if(distance<.31)this.latch75=false;
+          if(distance<r){
+            const threshold=this.latch75?1.12:.56;
+            l=distance>threshold?(from+Math.sign(angle)+4)%4:from
+          }
+          if(l!==from)this.latch75=distance<1.17
+        }else if (this.arrowSector >= 0 && this.arrowSector < a && l !== this.arrowSector) {
           let c = Math.PI * 2;
           Math.abs(((U - this.arrowSector * r) % c + c + Math.PI) % c - Math.PI) < r / 2 + 4 * Math.PI / 180 && (l = this.arrowSector)
         }
+        if(this.arrowSector===-1)this.latch75=false;
         let o = l !== this.arrowSector;
         this.arrowSector = l, o && this.autoMode && this.auto.tap({
           x: Math.round(Math.cos(l * r)),
@@ -16692,7 +16709,9 @@ void main() {
   // Only the on-screen controls in a maze use this state. All distances are
   // world pixels, independent of screen orientation and device pixel ratio.
   function touchTurn74(input, player, x, y, now) {
-    const grid=input.touchGrid74, power=Math.min(1,Math.hypot(x,y));
+    const grid=input.touchGrid74,raw=Math.hypot(x,y);
+    // Le joystick atteint sa pleine course avec environ la moitié du trajet du pouce.
+    const power=raw>0?Math.min(1,.4+raw*1.35):0;
     let last=input.turn74;
     if(last && now>last.until) last=input.turn74=null;
     // Keep the approach axis briefly while the thumb crosses the centre.
@@ -16705,7 +16724,7 @@ void main() {
     }
     const ax=Math.abs(x), ay=Math.abs(y);
     let dx=ax>=ay?Math.sign(x):0, dy=dx?0:Math.sign(y);
-    const diagonal=Math.min(ax,ay)>.80*Math.max(ax,ay);
+    const diagonal=Math.min(ax,ay)>.58*Math.max(ax,ay);
     const col=Math.floor(player.x/I), row=Math.floor(player.y/I);
     const cx=(col+.5)*I, cy=(row+.5)*I;
     const open=(u,v)=>!qs(grid,cx+u*I,cy+v*I);
@@ -16713,7 +16732,7 @@ void main() {
       if(last && x*last.x+y*last.y>0){
         // A held diagonal asks for one turn, not a zigzag at each junction.
         const sideX=last.y?Math.sign(x):0, sideY=last.x?Math.sign(y):0;
-        if(!last.lock || (!open(last.x,last.y)&&open(sideX,sideY))){
+        if(!last.lock || (!last.align&&!open(last.x,last.y)&&open(sideX,sideY))){
           dx=sideX;dy=sideY
         }else{dx=last.x;dy=last.y}
       }else if(!open(dx,dy)){
@@ -16721,13 +16740,27 @@ void main() {
         if(open(u,v)){dx=u;dy=v}
       }
     }
+    const intent=dx?(dx>0?0:2):(dy>0?1:3);
     const turning=last && dx*last.x+dy*last.y===0;
-    const drift=dx?cy-player.y:cx-player.x;
+    // Rattraper au plus une ouverture, jamais le virage que l'on vient de quitter.
+    const radius=I*.875;
+    const pos=dx?player.y:player.x, approach=last?(dx?last.y:last.x):0;
+    let target=dx?cy:cx;
+    const valid=q=>!qs(grid,dx?cx+dx*I:q,dy?cy+dy*I:q)
+      && !Wt(grid,dx?player.x:q,dy?player.y:q,P.player.half);
+    if(turning){
+      const behind=target-approach*I;
+      if((pos-target)*approach<0 && Math.abs(behind-pos)<=radius && !valid(target) && valid(behind)
+        && Math.abs(behind-(dx?last.cornerY:last.cornerX))>.1)target=behind;
+    }else if(last?.align&&dx===last.x&&dy===last.y)target=last.target;
+    else if(!last&&!valid(target)){
+      const near=target+Math.sign(pos-target)*I;
+      if(Math.abs(near-pos)<=I*.625&&valid(near))target=near
+    }
+    const drift=target-pos;
     const gap=Math.abs(drift);
-    // Catch a missed opening only in the nearest half tile. Check the actual
-    // corridor on every step, including the moving walls of the finale.
-    const laneOpen=gap<=I*.46 && open(dx,dy)
-      && !Wt(grid,dx?player.x:cx,dy?player.y:cy,P.player.half);
+    // Vérifier à chaque pas, même lorsque les murs de la finale se déplacent.
+    const laneOpen=gap<=radius && valid(target);
     if(turning && !laneOpen){
       // An early command can follow the existing corridor while held.
       // No stored turn survives a change of direction or a release.
@@ -16736,7 +16769,9 @@ void main() {
     const changed=last && dx*last.x+dy*last.y===0;
     const same=last && dx===last.x && dy===last.y;
     const align=laneOpen && gap>.001 && (changed || !last || (same && last.align));
-    input.turn74={x:dx,y:dy,until:now+.12,align,
+    input.turn74={x:dx,y:dy,until:now+.16,align,target,intent,
+      cornerX:changed?(dx?cx:target):last?.cornerX??-1,
+      cornerY:changed?(dy?cy:target):last?.cornerY??-1,
       lock:diagonal && (changed || (same && last.lock))};
     return {x:dx*power,y:dy*power,lane74:align?drift:0}
   }
@@ -16746,7 +16781,12 @@ void main() {
   function cornerStep74(grid,p,dx,dy,half,offset) {
     const step=Math.abs(dx||dy),gap=Math.abs(offset);
     const clearance=I/2-half-.02;
-    const side=Math.sign(offset)*Math.min(step,gap,Math.max(step*.5,gap-clearance));
+    // Viser le bord intérieur du virage dès le premier pas, sans traverser le mur.
+    const front=dx?p.x:p.y;
+    const run=Math.max(0,clearance-Math.sign(dx||dy)*(front-(Math.floor(front/I)+.5)*I));
+    const need=Math.max(0,gap-clearance);
+    const rate=need>0?Math.max(.58,need/Math.hypot(need,run)):.58;
+    const side=Math.sign(offset)*Math.min(step*rate,gap);
     const forward=Math.sqrt(Math.max(0,step*step-side*side));
     Vi(grid,p,dy?side:0,dx?side:0,half,false);
     return Vi(grid,p,Math.sign(dx)*forward,Math.sign(dy)*forward,half,false)
@@ -19009,7 +19049,7 @@ void main() {
     lineSpeed() {
       if (!this.finale) return this.run.lineSpeed();
       let t = Math.min(P.finale.lineRatioMax, P.finale.lineRatio + this.rageT * .003);
-      return this.playerSpeed() * t * Math.min(1, this.run.prof.lineSpeed)
+      return this.run.baseSpeed75() * this.speedMul() * t * Math.min(1, this.run.prof.lineSpeed)
     }
     rageTier() {
       return 3 + Math.min(5, Math.floor(this.rageT / 8))
@@ -20443,7 +20483,8 @@ void main() {
       endRun(win) {
         const run=this.run;
         if(run.practice){this.toMenu();return}
-        if(win&&(run.vip||jt())&&!run.fpeWon){
+        if(win)checkScore75(run,true);
+        if(win&&(run.vip||run.youriFound75||run.lucky75||jt())&&!run.fpeWon){
           this.checkpoint("fpe");this.switchTo(()=>secretEncounter(this));return
         }
         finish6(this,win)
@@ -20507,7 +20548,7 @@ void main() {
         }
         let i = 1;
         this.slowT > 0 && (this.slowT -= t, i = this.slowScale), this.input.dashLabel = "ÉLAN", this.advisor.hold = !1, this.advisor.zoneScene = null, this.scene.update(
-          t * i),tickExtra(this,t*i), this.advisor.tick(t * i, this.scene.name), this.particles.update(t * i)
+          t * i),tickExtra(this,t*i), checkScore75(this.run), this.advisor.tick(t * i, this.scene.name), this.particles.update(t * i)
       }
       draw() {
         let t = this.r;
@@ -22011,9 +22052,30 @@ function planHuts(r){
   for(let i=1;i<=9;i++)if((i===r.firstHut || (r.vip&&rnd.chance(.43)))&&!r.portalLevels.includes(i))r.portalLevels.push(i);
   r.portalLevels.sort((a,b)=>a-b);
 }
+// Garder le début du niveau pour la reprise, sans réattribuer ses points.
+function keepSecret75(r,found=false){
+  if(r.practice||r.lab||jt())return;
+  const save=Oi(),d=save?.data;
+  if(!d||d.seed!==r.seed||d.salt!==r.salt||save.stage==="reel")return;
+  d.lucky75=!!r.lucky75;d.youriFound75=!!r.youriFound75;
+  if(found)d.events=[...new Set([...(Array.isArray(d.events)?d.events:[]),r.level])];
+  Vs(save)
+}
+// Vérifier le total après une attribution complète, jamais le compteur animé.
+function checkScore75(r,victory=false){
+  if(!r||r.lucky75||r.practice||r.ended||r.fpeWon)return;
+  let hit=r.score.total===7777;
+  if(victory&&!hit){
+    const bonus=r.victoryBonus75();
+    hit=r.score.total+bonus.lives+bonus.globalTime===7777
+  }
+  if(!hit)return;
+  r.lucky75=true;r.notice75=3.1;keepSecret75(r)
+}
 function saveExtra(r){const {duo,alias,peu,firstHut,echoCount,syncCount,events,spentPortals}=r;
-  return {duo,alias,peu,firstHut,echoCount,syncCount,events,spentPortals}}
+  return {duo,alias,peu,firstHut,echoCount,syncCount,events,spentPortals,youriFound75:!!r.youriFound75,lucky75:!!r.lucky75}}
 function restoreExtra(r,t){
+  r.youriFound75=t.youriFound75===true;r.lucky75=t.lucky75===true;
   r.duo=!!t.duo;r.alias=Ji(typeof t.alias==="string"?t.alias:gameEngine6?.settings.pseudo||"");r.vip=isYuri(r.alias);
   r.peu=!!t.peu;r.firstHut=Number(t.firstHut)||0;r.echoCount=+t.echoCount||0;r.syncCount=+t.syncCount||0;
   for(let k of ["events","spentPortals"])r[k]=Array.isArray(t[k])?t[k].filter(Number.isInteger).slice(0,10):[];
@@ -22324,7 +22386,7 @@ function combatBar(a){
 }
 function smallRiz7(g){
   let a=g.scene,v=g.advisor.visit;
-  if(!v||g.advisor.hold||a.waiting||a.eventTimer>0||v.stale||v.leaving>=0)return;
+  if(!v||g.advisor.hold||a.waiting||a.eventTimer>0||canNotify75(g)||v.stale||v.leaving>=0)return;
   if(!["arena","maze"].includes(a.name))return g.advisor.draw();
   if(a.name==="arena"&&(a.boss?.state==="vulnerable"||a.player?.nova7))return;
   let text=v.text||"";
@@ -22546,7 +22608,7 @@ const endings6=[
   ["SINGULARITÉ","Referme la singularité.","Le Gardien s'efface. Pour la première fois, le silence tient dans une équation."],
   ["DEUX CORPS","Termine une aventure à deux.","La Ligne n'a jamais compris comment deux amis pouvaient occuper la même case."],
   ["LE DERNIER 4802","Gagne avec l'aura de FPEU.","Le 4802 s'arrête enfin. Cette fois, Youri laisse passer le bus et rentre à pied, le sourire aux lèvres."],
-  ["LE GRAND JOUR","Un physicien a un dernier message.",""]
+  ["LE GRAND JOUR","Attrape Youri ou fais 7 777 points pile.",""]
 ];
 function endFound(idx){
   return Ys("qs6.end."+idx)==="1" || (idx===4&&isVico(gameEngine6?.settings)&&Ys("qs62.vico.end4")==="1")
@@ -22702,50 +22764,96 @@ function placeEvent(a){
   const m=a.maze,r=a.run;if(!r.events)r.events=[];
   if(a.finale||r.events.includes(r.level))return;
   const rand=new at(lt(r.seed,r.level*303+486));
-  if(!a.clemyTest73&&!rand.chance(r.vip?.96:.63))return;
+  // Tirages séparés pour conserver la graine des labyrinthes et les rencontres de Clémy.
+  const normal=a.clemyTest73||rand.chance(r.vip?.96:.63);
+  const extra=new at(lt(r.seed,r.level*887+7777));
+  const clemy=a.clemyTest73||(!normal&&extra.chance(.08));
+  const youri=a.youriTest75||(!r.youriFound75&&!clemy&&extra.chance(.085));
+  if(!normal&&!clemy&&!youri)return;
   let start=m.start.y*m.w+m.start.x,path=m.distToExit,idx=start,prev=-1;
-  let steps=a.clemyTest73?3:Math.max(3,Math.floor(path[start]*rand.range(.2,.62)));
+  let steps=(a.clemyTest73||a.youriTest75)?3:Math.max(3,Math.floor(path[start]*rand.range(.2,.62)));
   while(steps-->0&&path[idx]>2){
     let j=[idx+1,idx-1,idx-m.w,idx+m.w].find(k=>path[k]===path[idx]-1&&k!==prev);
     if(j==null)return;prev=idx;idx=j
   }
   if(idx===start||path[idx]<2)return;
-  const kind=a.clemyTest73?4:rand.int(0,4),walk=[];
+  const usual=clemy?4:normal?rand.int(0,4):null;
+  const kind=a.youriTest75||(youri&&usual!==4)?5:usual,walk=[];
   for(let j=0;j<7&&path[idx]>1;j++){
     const x=idx%m.w,y=Math.floor(idx/m.w);
     if([m.life,m.portal].some(p=>p&&p.x===x&&p.y===y)){
       if(walk.length)break
     }else{
       walk.push({x:(x+.5)*I,y:(y+.5)*I});
-      if(kind!==4||walk.length>=4)break
+      if(kind<4||walk.length>=(kind===5?3:4))break
     }
     const next=[idx+1,idx-1,idx-m.w,idx+m.w].find(k=>path[k]===path[idx]-1);
     if(next==null)break;
     idx=next
   }
-  if(walk.length)a.treat={...walk[0],k:kind,d:1,walk:kind===4?walk:null}
+  if(walk.length)a.treat={...walk[0],k:kind,d:1,walk:kind>=4?walk:null}
+}
+function canNotify75(g){
+  const a=g.scene;
+  return !!(g.run?.notice75>0&&!g.paused&&!g.busy&&!a.whisper&&!a.waiting&&!(a.eventTimer>0)&&
+    ((a.name==="maze"&&a.state==="play")||a.name==="arena"||a.name==="bonus"))
 }
 function tickExtra(g,t){
   let a=g.scene;
+  if(canNotify75(g))g.run.notice75-=t;
   if(a.name!=="maze")return;
   if(!a.eventPlanned){a.eventPlanned=true;placeEvent(a)}
-  if(a.eventTimer>0)a.eventTimer-=t;
+  if(a.eventTimer>0&&(a.lastEvent!==5||(!a.whisper&&a.state==="play")))a.eventTimer-=t;
   if(a.state!=="play"||a.waiting||!a.treat)return;
   let z=a.treat;
-  if(z.k===4)roam73(a,z,t);
-  const p=[a.player,a.player2].find(x=>x&&Math.hypot(z.x-x.x,z.y-x.y)<(z.k===4?10:8));
+  if(z.k>=4)roam73(a,z,z.k===5?t*.8:t);
+  const p=[a.player,a.player2].find(x=>x&&Math.hypot(z.x-x.x,z.y-x.y)<(z.k>=4?10:8));
   if(!p)return;
   a.treat=null;a.run.events.push(a.run.level);a.lastEvent=z.k;a.eventTimer=2.3;
   if(z.k===4){a.feint7=Math.floor(Math.random()*3);a.line.stun(3);a.run.addPoints("pickups",202);Son.say("Ah, Clémy le malicieux !","youri",true)}
+  if(z.k===5){
+    a.run.youriFound75=true;keepSecret75(a.run,true);
+    a.eventTimer=3.1;Son.say("PLUS DE VITESSE !","youri",true);
+    g.particles.ring(z.x,z.y,gold6,63,.48)
+  }
   if(z.k===0)a.boostT=Math.max(a.boostT,6);
   if(z.k===1){a.line.stun(3);Son.fx("horn")}
   if(z.k===2){a.invincibleMax=a.invincibleT=Math.max(a.invincibleT,4)}
   if(z.k===3){a.run.addPoints("pickups",314);a.player.dashCd=0;if(a.player2)a.player2.dashCd=0}
   g.particles.ring(z.x,z.y,eventTypes[z.k][2],102,.34);g.audio.sfx("bonus",.55);p.emote("happy",1.3);
 }
+function drawYouri75(c,x,y,t,d){
+  // Un double à la mèche châtain. Deux électrons passent devant et derrière lui.
+  c.save();c.translate(x,y);
+  function rect(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
+  function atom(front){
+    for(let i=0;i<2;i++){
+      const u=t*4+i*Math.PI;
+      if((Math.sin(u)>0)!==front)continue;
+      const ex=Math.round(10*Math.cos(u)),ey=Math.round(4*Math.sin(u)-ex*.45);
+      rect(ex-2,ey-1,5,3,navy6);rect(ex-1,ey-2,3,5,navy6);
+      rect(ex-1,ey,3,1,gold6);rect(ex,ey-1,1,3,"#fff")
+    }
+  }
+  atom(false);orb6(c,0,0,7,ice6,t,d);
+  c.save();c.scale(d,1);
+  rect(-6,-6,12,3,"#472238");rect(-4,-8,8,2,"#472238");
+  rect(-7,-5,2,5,"#472238");rect(4,-5,3,2,"#472238");
+  rect(-5,-6,9,2,"#ac5b36");rect(-3,-8,4,3,"#bd713f");rect(1,-7,4,3,"#92412e");
+  rect(-6,-4,2,3,"#8c4334");rect(-3,-7,4,1,"#ffd287");
+  rect(0,-5,3,2,"#e99a57");rect(2,-3,2,2,"#94412d");
+  rect(-1,3,3,1,"#172337");c.restore();atom(true);
+  c.restore();
+  if(y>gt()+26&&x>0&&x<M.w)plaque6(c,"YOURI",iso6(x,22,M.w-22),y-22,gold6)
+}
 function drawExtra(g){
   let a=g.scene,c=g.r.ui;
   if(g.paused||g.busy)return;
+  if(canNotify75(g)){
+    const y=a.player&&a.player.y-g.r.cam.y<M.h*.46?M.h-55:gt()+18;
+    plaque6(c,"7 777 PTS TOUT PILE",M.w/2,y,gold6);
+    plaque6(c,"FIN SPÉCIALE DÉBLOQUÉE",M.w/2,y+14,ice6)
+  }
   if(a.name==="maze"){
     if(a.state==="ready"&&a.waiting)return;if(a.treat&&["ready","play"].includes(a.state)){
       const z=a.treat,r=g.r,x=Math.round(z.x-r.cam.x),y=Math.round(z.y-r.cam.y+Math.sin(g.time*4)),col=eventTypes[z.k][2];
@@ -22756,7 +22864,8 @@ function drawExtra(g){
           c.fillStyle="#a74b29";c.fillRect(x-6,y-2,12,5);c.fillRect(x-3,y-4,6,6);c.fillStyle="#ffc15a";c.fillRect(x-4,y-2,8,4);c.fillRect(x-6,y,2,4);c.fillRect(x+4,y,2,4);c.fillStyle="#fff6a2";c.fillRect(x-2,y-3,4,4)
         }else if(z.k===1){
           c.fillStyle=col;c.fillRect(x-6,y-5,12,10);c.fillStyle=navy6;c.fillRect(x-5,y-3,10,4);c.fillStyle=gold6;c.fillRect(x-5,y+2,3,2);c.fillRect(x+2,y+2,3,2)
-        }else if(z.k===4)clemy7(c,x,y,g.time,z.d);else if(z.k===2)orb6(c,x,y,5,ice6,g.time);
+        }else if(z.k===5)drawYouri75(c,x,y,g.time,z.d);
+        else if(z.k===4)clemy7(c,x,y,g.time,z.d);else if(z.k===2)orb6(c,x,y,5,ice6,g.time);
         else{mt(c,x-6,y-6,13,13,2,navy6);xt(c,x-6,y-6,13,13,2,col);label6(c,"Z",x,y-3,col)}
       }
     }
@@ -22799,7 +22908,7 @@ const labList=[
  ["intro","COMBAT FPEU"],["chat","MESSAGES"],["fight","RÉMI INFINI"],["math","CALCUL MENTAL"],["physics","QUIZ PHYSIQUE"],["quantum","DÉFI QUANTIQUE"],
  ["cinema","FIN SECRÈTE"],["album","ALBUM PHOTO"],["friends","LES COPAINS"],["western","WESTERN"],
  ["car0","FPEU • VUE LIBRE"],["car1","FPEU • 1 VOITURE"],["car2","FPEU • 2 VOITURES"],
- ["hut","LA CABANE"],["shower","DOUCHE FROIDE"],["study","DÉFI MATHS"],["garden","JARDIN DE LOURI"],["clemy","CLÉMY"],["mini","MINI-BOSS"],["final","LE GARDIEN"],["finale","SINGULARITÉ"],
+ ["hut","LA CABANE"],["shower","DOUCHE FROIDE"],["study","DÉFI MATHS"],["garden","JARDIN DE LOURI"],["clemy","CLÉMY"],["youri75","ATTRAPER YOURI"],["mini","MINI-BOSS"],["final","LE GARDIEN"],["finale","SINGULARITÉ"],
  ["victory","FIN CLASSIQUE"],["loss","DÉFAITE"],["duo","FIN EN DUO"],["peu","FIN DU 4802"]
 ];
 function labOptions(g,rows){
@@ -22861,6 +22970,12 @@ function labLaunch(g,stage) {
       return hut
     }
     if(stage==="garden"){let movie=new FinaleMovie(g,()=>g.toMenu());movie.t=movie.breakAt+Photos.duration+Memories.marks[4];return movie}
+    if(stage==="youri75"){
+      r.level=1;g.stage="maze";const maze=new Be(g);
+      maze.youriTest75=true;maze.eventPlanned=false;
+      maze.bannerTitle="LE DOUBLE DE YOURI";maze.bannerSub="ATTRAPE-LE POUR LA FIN SPÉCIALE";
+      return maze
+    }
     if(stage==="clemy"){
       r.level=1;g.stage="maze";const maze=new Be(g);
       maze.clemyTest73=true;maze.eventPlanned=false;
@@ -25363,7 +25478,7 @@ class FpeBoss {
     for(const p of this.players){
       const i=p.k?g.input2:g.input;
       const {x,y}=i.axis();
-      const v=(this.run?.peu?114:103)+2*(this.run?.bonuses?.speed||0);
+      const v=((this.run?.peu?114:103)+2*(this.run?.bonuses?.speed||0))*(this.run?.youriFound75?1.05:1);
       p.ax=x;p.ay=y;
       let kick=125*Math.min(1,Math.max(0,(p.wave-.21)*9));
       p.u=iso6(p.u+(x*v+kick*(p.dx||0))*dt/r.w,0,1);p.v=iso6(p.v+(y*v+kick*(p.dy||0))*dt/r.h,0,1);this.avatarPos(p,r);
@@ -25568,7 +25683,10 @@ class FpeBoss {
       const size=w<340?3:4;
       label6(c,'La singularité se referme',x,y-30,'#f7d8ff');
       Si(c,'VICTOIRE',x,y-8,size,ht.gold,glitch&&this.game.settings.flashes?5*Math.abs(Math.sin(t*57)):0,Math.min(1,t*3));
-      label6(c,'Score   '+(this.run?.score?.total||0),x,y+41,'#ffe27a');
+      if(this.run?.lucky75||this.run?.youriFound75){
+        label6(c,this.run.lucky75?"7 777 PTS TOUT PILE":"YOURI ATTRAPÉ",x,y+36,gold6);
+        label6(c,"FIN SPÉCIALE DÉBLOQUÉE",x,y+50,ice6)
+      }else label6(c,'Score   '+(this.run?.score?.total||0),x,y+41,'#ffe27a');
       if(glitch)for(let k=0;k<9;k++){
         c.fillStyle=k%2?'#dd579951':'#97eeff64';
         c.fillRect(Math.round(Gt(k+Math.floor(t*28))*(w-68)),Math.round(y+Math.sin(t*21+k)*51),49+k*6,k%3+1)
@@ -26045,7 +26163,8 @@ function stick7(i,c){
   c.setLineDash([3,5]);disk(x,y,.70*r,"#1219316b","#5b699a",1);c.setLineDash([]);
   for(let k=0;k<4;k++){
     c.save();c.translate(x,y);c.rotate(k*Math.PI/2);
-    c.fillStyle=[ax,ay,-ax,-ay][k]>.42?"#ffe68a":"#9faed9";
+    const lit=i.touchGrid74&&held&&(ax||ay)&&i.turn74 ? i.turn74.intent===k : [ax,ay,-ax,-ay][k]>.42;
+    c.fillStyle=lit?"#ffe68a":"#9faed9";
     c.beginPath();c.moveTo(r*.93,0);c.lineTo(r*.76,-r*.10);c.lineTo(r*.76,r*.10);c.fill();c.restore()
   }
   const u=x+ax*r*.61,v=y+ay*r*.61;
@@ -26138,7 +26257,8 @@ function drawStart7(a){
   tag(bx,by,ax,ay,a.finale?"SINGULARITÉ":"SORTIE",cyan);
   tag(ax,ay,bx,by,"DÉPART",cream);
   const key=padLabel7(1)?"STICK OU CROIX":V.touch?(g.settings.touchMode==="fleches"?"FLÈCHES":"JOYSTICK"):"FLÈCHES OU ZQSD / WASD";
-  const hint=a.run.youriTrial?"TEST YOURI   •   "+(V.touch?"PAUSE POUR PASSER":"F6 POUR PASSER"):
+  const hint=a.youriTest75?"ATTRAPE YOURI SUR LE CHEMIN":
+    a.run.youriTrial?"TEST YOURI   •   "+(V.touch?"PAUSE POUR PASSER":"F6 POUR PASSER"):
     a.player2?"ÉLAN J2   •   BOUCLIER POUR J1":m.portal?"+   PORTAIL BONUS":"LA LIGNE DORT ENCORE";
   const tall=h-top-H>124;
   const block=tall?Math.round(y+H+(h-y-H)*.5)-22:h-48;
@@ -26166,7 +26286,7 @@ function lineClock7(a){
   if(!L.awake||wake){
     const y=a.player.y-r.cam.y<gt()+48?h-38:jt()&&w<355?gt()+19:gt()+7;
     const msg=wake?"!   LA LIGNE ATTAQUE   !":"LA LIGNE DANS   "+(Math.ceil(10*t)/10).toFixed(1)+" S";
-    if(!(a.eventTimer>0)&&!a.whisper&&a.bannerT<=0){
+    if(!(a.eventTimer>0)&&!canNotify75(g)&&!a.whisper&&a.bannerT<=0){
       const size=Z(msg)+18;
       mt(c,Math.round((w-size)/2),y-4,size,17,3,"#080c20");
       xt(c,Math.round((w-size)/2),y-4,size,17,3,wake?"#ffdb7b":"#83efff");
@@ -26345,6 +26465,7 @@ pn.prototype.leave=function(){
   return leaveScore7.apply(this,arguments)
 };
 eventTypes.push(["CLÉMY ATTRAPE LA JAMBE DE LA LIGNE !","+202 PTS   •   3 S DE RÉPIT",gold6]);
+eventTypes.push(["FIN SPÉCIALE DÉBLOQUÉE","YOURI   •   VITESSE +5 % JUSQU'À LA FIN",ice6]);
 h0.push("SUR ARRAKIS, MARCHE SANS RYTHME.","OXYGÈNE IV DANS LE CASQUE.","LE FLIP DU PHYSICIEN.","LES ÉTOILES VAGABONDENT AUSSI.","CLÉMY A FEINTÉ LA GRAVITÉ.");
 Rs.push("ÉQUINOXE","ARRAKIS","FLIP","CYBORG","CLÉMY");
 function roam73(a,z,t){

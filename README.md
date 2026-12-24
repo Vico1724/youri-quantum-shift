@@ -1,4 +1,4 @@
-# YOURI · Quantum Shift 7.4
+# YOURI · Quantum Shift 7.5
 
 Un jeu d'arcade en pixel art pour une ou deux personnes. Le jeu, les graphismes, les polices et le son tiennent dans `index.html`. Aucun paquet à installer, aucune compilation à faire.
 
@@ -7,6 +7,7 @@ Un jeu d'arcade en pixel art pour une ou deux personnes. Le jeu, les graphismes,
 - Sur ordinateur, ouvrir `index.html` dans le navigateur. Sur iPhone, utiliser le lien du site dans Safari.
 - Utiliser les flèches, ZQSD ou WASD pour se déplacer. Espace valide et déclenche l'élan. Le premier lancement inclut un tutoriel.
 - Sur téléphone, utiliser le joystick ou les flèches tactiles. Dans les labyrinthes, maintenir la direction du virage un peu avant l’ouverture. Si le geste arrive juste après, la boule se recentre sur le passage demandé. À deux, les commandes apparaissent au départ.
+- Si le double de Youri apparaît dans un labyrinthe, attrape-le pour gagner 5 % de vitesse jusqu'à la fin de la partie. En duo, un seul joueur doit l'attraper pour en faire profiter les deux.
 - Chaque navigateur garde sa propre progression et les meilleurs scores par difficulté, en solo et en duo. Les données restent sur cet appareil. La version statique ne propose ni réservation de pseudo ni classement partagé.
 
 ## Héberger avec GitHub Pages
