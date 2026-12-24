@@ -1,4 +1,4 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#05060c"><title>YOURI: QUANTUM SHIFT • 7.3</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Youri"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><style>*{box-sizing:border-box}body{margin:0}
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#05060c"><title>YOURI: QUANTUM SHIFT • 7.4</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Youri"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><style>*{box-sizing:border-box}body{margin:0}
   /* Mise en page : un seul écran de jeu centré sur fond nuit ; tout le reste est dessiné dans le canvas. */
   :root { color-scheme: dark; --bg: #05060c; --fg: #c8d4f0; }
   html, body { height: 100%; }
@@ -202,7 +202,7 @@
   }
   var I = 16,
     $h = 14,
-    Za = "7.3",
+    Za = "7.4",
     Ka = "YOURI: QUANTUM SHIFT",
     P = {
       campaign: {
@@ -8522,6 +8522,7 @@ void main() {
         this.pauseButton = !1;
         this.freeMode = !1;
         this.steer = null;
+        this.touchGrid74=null;this.turn74=null;
         this.auto = new js;
         this.autoPos = null;
         this.clock = () => performance.now() / 1e3;
@@ -8565,10 +8566,11 @@ void main() {
         return !this.second && V.touch && this.r.settings.touchMode==="fleches" && !this.freeMode && this.steer !== null && this.autoPos !== null
       }
       autoClear() {
+        this.turn74=null;
         this.auto.clear()
       }
       setTouchMode(t) {
-        V.touch !== t && (V.touch = t, this.auto.clear(), t || this.resetTouch(), this.onModeChange?.())
+        V.touch !== t && (V.touch = t, this.autoClear(), t || this.resetTouch(), this.onModeChange?.())
       }
       actionsFor(t) {
         if (this.second && t.code==="ShiftRight")return ["special"]; if (this.second && ["Enter","NumpadEnter"].includes(t.code))return ["dash"];
@@ -8621,7 +8623,7 @@ void main() {
           for (let n of e) this.held.set(n, Math.max(0, (this.held.get(n) ?? 0) - 1))
       }
       releaseAll() {
-        this.tap7=null;this.down.clear(), this.held.clear(), this.edges.clear(), this.auto.clear(), this.resetTouch()
+        this.turn74=null;this.tap7=null;this.down.clear(), this.held.clear(), this.edges.clear(), this.auto.clear(), this.resetTouch()
       }
       resetTouch() {
         this.fingers.clear(), this.arrowsId = null, this.arrowSector = -1, this.arrow.x = this.arrow.y = 0, this.dashTouch = null, this.pointer.down = !1, this.pointer
@@ -8689,9 +8691,12 @@ void main() {
           if(this.arrowSector===-1&&Math.hypot(dir.x,dir.y)>.15){
             this.tap7={x:dir.x,y:dir.y,t:this.clock()+.085};this.arrowSector=0
           }else if(!dir.x&&!dir.y)this.tap7=null;
+          else if(this.touchGrid74 && this.tap7){
+            this.tap7.x=dir.x;this.tap7.y=dir.y
+          }
           return
         }
-        if (Math.hypot(s,n)<e.h*.18) {this.arrow.x=this.arrow.y=0;this.arrowSector=-1;this.autoClear();return}
+        if (Math.hypot(s,n)<e.h*.18) {this.arrow.x=this.arrow.y=0;this.arrowSector=-1;this.auto.clear();return}
         let a = this.freeMode ? 8 : 4,
           r = Math.PI * 2 / a,
           U = Math.atan2(n, s),
@@ -8784,6 +8789,7 @@ void main() {
       }
       release(t, i, e) {
         let s = this.fingers.get(t);
+        if(this.touchGrid74 && t===this.arrowsId && !i){this.tap7=null;this.autoClear()}
         this.fingers.delete(t), t === this.arrowsId && (this.arrowsId = null, this.arrowSector = -1, this.arrow.x = this.arrow.y = 0), t === this.dashTouch && (this
           .dashTouch = null), s && s.role === "tap" && (this.pointer.down = !1, this.pointer.drag = !1)
       }
@@ -8814,8 +8820,15 @@ void main() {
       axis() {
         const on=k=>Number((this.held.get(k)||0)>0);
         const x=on("right")-on("left"),y=on("down")-on("up");
+        if(x||y||this.padAxis.x||this.padAxis.y)this.turn74=null;
         if(x||y){this.steer?.(0,0);return padVector7(x,y)}
         if(this.padAxis.x||this.padAxis.y)return guidedVector7(this,this.padAxis.x,this.padAxis.y);
+        if(this.touchGrid74 && V.touch && !this.freeMode && !this.second){
+          const p=this.autoPos(),now=this.clock();
+          if(this.autoMode)return this.auto.step(now,p.x,p.y,(u,v)=>touchTurn74(this,p,u,v,now));
+          const stick=this.arrowsId!==null?this.arrow:this.tap7&&this.tap7.t>now?this.tap7:null;
+          return touchTurn74(this,p,stick?.x||0,stick?.y||0,now)
+        }
         if(this.autoMode){
           const p=this.autoPos();
           return this.auto.step(this.clock(),p.x,p.y,this.steer)
@@ -11313,8 +11326,10 @@ void main() {
             .shiverT - t), this.speech && (this.speech.t += t, this.speech.t >= this.speech.dur && (this.speech = null));
         let l = 0,
           o = 0;
+        let lane74=0;
         if (n) {
           let d = r.axis();
+          lane74=d.lane74||0;
           l = d.x, o = d.y, (l !== 0 || o !== 0) && (this.fx = l, this.fy = o)
         }
         if (n && this.gauge && !this.gauge.ready && this.dashT <= 0 && this.kbT <= 0 && this.dashCd <= 0 && r.pressed("dash") && (r.consume("dash"), this.emptyT = .25, a
@@ -11343,6 +11358,7 @@ void main() {
         this.ctrl.x = l, this.ctrl.y = o;
         let c = l * e,
           f = o * e;
+        if (this.dashT>0 || this.kbT>0) lane74=0;
         if (this.kbT > 0) this.kbT -= t, c = this.kbX, f = this.kbY;
         else if (this.dashT > 0) {
           if (this.dashT -= t, this.dashTarget) {
@@ -11357,7 +11373,8 @@ void main() {
             life: Cl
           })
         }
-        let u = Vi(i, this, c * t, f * t, U, this.dashT <= 0 && this.kbT <= 0);
+        let u = lane74 ? cornerStep74(i,this,c*t,f*t,U,lane74)
+          : Vi(i, this, c * t, f * t, U, this.dashT <= 0 && this.kbT <= 0);
         if (this.moving = c !== 0 || f !== 0, this.vx = c, this.vy = f, this.dashT > 0 && (u.hitX && this.dashDx !== 0 && this.dashDy === 0 || u.hitY && this.dashDy !==
             0 && this.dashDx === 0) && (this.dashT = 0, this.bumpT <= 0 && (this.bumpT = .3, a.audio.sfx("bump"), a.r.shake(1.5, .12), a.particles.burst(this.x + this
             .dashDx * U, this.y + this.dashDy * U, 8, "#ffffff", {
@@ -16672,6 +16689,69 @@ void main() {
     return e
   }
 
+  // Only the on-screen controls in a maze use this state. All distances are
+  // world pixels, independent of screen orientation and device pixel ratio.
+  function touchTurn74(input, player, x, y, now) {
+    const grid=input.touchGrid74, power=Math.min(1,Math.hypot(x,y));
+    let last=input.turn74;
+    if(last && now>last.until) last=input.turn74=null;
+    // Keep the approach axis briefly while the thumb crosses the centre.
+    // No motion is generated at rest.
+    if(!power) return {x:0,y:0};
+    // A dash keeps its heading. Evaluate the requested junction at landing.
+    if(player.dashing){
+      if(last)last.until=now+.12;
+      return {x:0,y:0}
+    }
+    const ax=Math.abs(x), ay=Math.abs(y);
+    let dx=ax>=ay?Math.sign(x):0, dy=dx?0:Math.sign(y);
+    const diagonal=Math.min(ax,ay)>.80*Math.max(ax,ay);
+    const col=Math.floor(player.x/I), row=Math.floor(player.y/I);
+    const cx=(col+.5)*I, cy=(row+.5)*I;
+    const open=(u,v)=>!qs(grid,cx+u*I,cy+v*I);
+    if(diagonal){
+      if(last && x*last.x+y*last.y>0){
+        // A held diagonal asks for one turn, not a zigzag at each junction.
+        const sideX=last.y?Math.sign(x):0, sideY=last.x?Math.sign(y):0;
+        if(!last.lock || (!open(last.x,last.y)&&open(sideX,sideY))){
+          dx=sideX;dy=sideY
+        }else{dx=last.x;dy=last.y}
+      }else if(!open(dx,dy)){
+        const u=dx?0:Math.sign(x),v=dy?0:Math.sign(y);
+        if(open(u,v)){dx=u;dy=v}
+      }
+    }
+    const turning=last && dx*last.x+dy*last.y===0;
+    const drift=dx?cy-player.y:cx-player.x;
+    const gap=Math.abs(drift);
+    // Catch a missed opening only in the nearest half tile. Check the actual
+    // corridor on every step, including the moving walls of the finale.
+    const laneOpen=gap<=I*.46 && open(dx,dy)
+      && !Wt(grid,dx?player.x:cx,dy?player.y:cy,P.player.half);
+    if(turning && !laneOpen){
+      // An early command can follow the existing corridor while held.
+      // No stored turn survives a change of direction or a release.
+      dx=last.x;dy=last.y
+    }
+    const changed=last && dx*last.x+dy*last.y===0;
+    const same=last && dx===last.x && dy===last.y;
+    const align=laneOpen && gap>.001 && (changed || !last || (same && last.align));
+    input.turn74={x:dx,y:dy,until:now+.12,align,
+      lock:diagonal && (changed || (same && last.lock))};
+    return {x:dx*power,y:dy*power,lane74:align?drift:0}
+  }
+
+  // Spend part of the current movement on centring. Both components use the
+  // original collision checks, and their combined speed never exceeds input.
+  function cornerStep74(grid,p,dx,dy,half,offset) {
+    const step=Math.abs(dx||dy),gap=Math.abs(offset);
+    const clearance=I/2-half-.02;
+    const side=Math.sign(offset)*Math.min(step,gap,Math.max(step*.5,gap-clearance));
+    const forward=Math.sqrt(Math.max(0,step*step-side*side));
+    Vi(grid,p,dy?side:0,dx?side:0,half,false);
+    return Vi(grid,p,Math.sign(dx)*forward,Math.sign(dy)*forward,half,false)
+  }
+
   function Pa() {
     return {
       tx: 0,
@@ -18817,10 +18897,12 @@ void main() {
         const st=Pa();
         i.input2.steer=(x,y)=>rh(this.maze,this.player2.x,this.player2.y,P.player.half,x,y,st,i.time)
       }
+      i.input.touchGrid74=i.r.mobile?this.maze:null;
       this.steerSt = Pa(), i.input.steer = (e, s) => rh(this.maze, this.player.x, this.player.y, P.player.half, e, s, this.steerSt, i.time), i.input.autoPos = () => this
         .player, i.input.autoClear()
     }
     leave() {
+      this.game.input.touchGrid74=null;
       this.game.input2.steer=null;this.game.input.steer = null, this.game.input.autoPos = null, this.game.input.autoClear()
     }
     advisorZones() {
